@@ -7,6 +7,7 @@ erDiagram
     PRODUTO ||--o{ FIO_USADO : usa
     FIO ||--o{ FIO_USADO : "aparece em"
     CATEGORIA ||--o{ LANCAMENTO : classifica
+    PARCELAMENTO ||--o{ LANCAMENTO : "gera parcelas"
 
     FIO {
         int id PK
@@ -21,11 +22,12 @@ erDiagram
     PRODUTO {
         int id PK
         text nome
-        text tamanho
+        real tamanho
         real peso
+        real agulha
         text receita
-        real horas
-        real preco_hora
+        int minutos
+        real valor_hora
         real margem
         real preco_cobrado
     }
@@ -52,18 +54,27 @@ erDiagram
         text nome
         text area
     }
+    PARCELAMENTO {
+        int id PK
+        text nome
+        real valor_parcela
+        int total_parcelas
+    }
     LANCAMENTO {
         int id PK
+        text mes
         text data
         text nome
         text tipo
         real valor
         text area
         int categoria_id FK
+        int parcelamento_id FK
+        int numero_parcela
     }
     CONFIGURACAO {
         int id PK
-        real preco_hora
+        real valor_hora
         real margem
     }
     CRONOMETRO {
