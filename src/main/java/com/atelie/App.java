@@ -15,10 +15,10 @@ public class App extends Application {
         abas.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         abas.getTabs().add(new Tab("Fios", new FioTela().criar()));
-        abas.getTabs().add(new Tab("Produtos"));
+        abas.getTabs().add(new Tab("Produtos", new ProdutoTela().criar()));
         abas.getTabs().add(new Tab("Financeiro"));
 
-        Scene cena = new Scene(abas, 1000, 550);
+        Scene cena = new Scene(abas, 1100, 700);
         janela.setTitle("Meu Ateliê de Crochê");
         janela.setScene(cena);
         janela.show();
