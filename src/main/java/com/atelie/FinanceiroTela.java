@@ -53,7 +53,9 @@ public class FinanceiroTela {
         textoMes.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
         textoMes.setMinWidth(220);
         textoMes.setAlignment(Pos.CENTER);
-        HBox navegacao = new HBox(12, anterior, textoMes, proximo);
+        Button resumo = new Button("Resumo do ano");
+        resumo.setOnAction(e -> new ResumoAnoTela(area, mesAtual.getYear()).mostrar());
+        HBox navegacao = new HBox(12, anterior, textoMes, proximo, resumo);
         navegacao.setAlignment(Pos.CENTER);
 
         // tabela
@@ -64,7 +66,7 @@ public class FinanceiroTela {
         tabela.getColumns().add(coluna("Valor", l -> dinheiro(l.getValor())));
         tabela.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
-                HBox totais = new HBox(24, textoEntradas, textoSaidas);
+        HBox totais = new HBox(24, textoEntradas, textoSaidas);
         if (area.equals("pessoal")) {
             totais.getChildren().add(textoAtelie);
         }
