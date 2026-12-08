@@ -24,6 +24,7 @@ public class App extends Application {
         abaPessoal.setOnSelectionChanged(e -> { if (abaPessoal.isSelected()) pessoal.atualizar(); });
         abas.getTabs().addAll(abaAtelie, abaPessoal);
         abas.getTabs().add(new Tab("Cronômetros", new CronometroTela().criar()));
+        abas.getTabs().add(new Tab("Configurações", new ConfiguracaoTela().criar()));
 
         Scene cena = new Scene(abas, 1100, 700);
         janela.setTitle("Meu Ateliê de Crochê");
