@@ -4,6 +4,8 @@ import java.sql.*;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 public class LancamentoDAO {
 
@@ -110,7 +112,7 @@ public class LancamentoDAO {
             }
         }
     }
-    
+
         public double saldo(String mes, String area) throws SQLException {
         String sql = "SELECT COALESCE(SUM(CASE WHEN tipo = 'entrada' THEN valor ELSE -valor END), 0) "
                    + "FROM lancamento WHERE mes = ? AND area = ?";
@@ -122,6 +124,27 @@ public class LancamentoDAO {
                 return r.getDouble(1);
             }
         }
+    }
+
+        public Map<String, double[]> totaisPorMes(int ano, String area) throws SQLException {
+        String sql = "SELECT mes, "
+                   + "SUM(CASE WHEN tipo = 'entrada' THEN valor ELSE 0 END) AS entradas, "
+                   + "SUM(CASE WHEN tipo = 'saida' THEN valor ELSE 0 END) AS saidas "
+                   + "FROM lancamento WHERE area = ? AND mes LIKE ? "
+                   + "GROUP BY mes";
+        Map<String, double[]> totais = new HashMap<>();
+        try (Connection c = Banco.conectar();
+             PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1, area);
+            p.setString(2, ano + "-%");
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    totais.put(r.getString("mes"),
+                            new double[]{r.getDouble("entradas"), r.getDouble("saidas")});
+                }
+            }
+        }
+        return totais;
     }
 
     private void inserir(Connection c, Lancamento l) throws SQLException {
