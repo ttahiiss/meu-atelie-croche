@@ -16,7 +16,13 @@ public class App extends Application {
 
         abas.getTabs().add(new Tab("Fios", new FioTela().criar()));
         abas.getTabs().add(new Tab("Produtos", new ProdutoTela().criar()));
-        abas.getTabs().add(new Tab("Financeiro"));
+                FinanceiroTela atelie = new FinanceiroTela("atelie");
+        FinanceiroTela pessoal = new FinanceiroTela("pessoal");
+        Tab abaAtelie = new Tab("Ateliê", atelie.criar());
+        Tab abaPessoal = new Tab("Pessoal", pessoal.criar());
+        abaAtelie.setOnSelectionChanged(e -> { if (abaAtelie.isSelected()) atelie.atualizar(); });
+        abaPessoal.setOnSelectionChanged(e -> { if (abaPessoal.isSelected()) pessoal.atualizar(); });
+        abas.getTabs().addAll(abaAtelie, abaPessoal);
 
         Scene cena = new Scene(abas, 1100, 700);
         janela.setTitle("Meu Ateliê de Crochê");
