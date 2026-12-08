@@ -10,8 +10,10 @@ import java.util.function.Function;
 
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -21,8 +23,12 @@ public class ResumoAnoTela {
     record Linha(String mes, double entradas, double saidas, double atelie, double saldo) {}
 
     private final String area;
-    private final int ano;
+    private int ano;
     private final LancamentoDAO dao = new LancamentoDAO();
+
+    private final TableView<Linha> tabela = new TableView<>();
+    private final Label cabecalho = new Label();
+    private final Stage janela = new Stage();
 
     public ResumoAnoTela(String area, int ano) {
         this.area = area;
@@ -30,7 +36,6 @@ public class ResumoAnoTela {
     }
 
     public void mostrar() {
-        TableView<Linha> tabela = new TableView<>();
         tabela.getColumns().add(coluna("Mês", Linha::mes));
         tabela.getColumns().add(coluna("Entradas", l -> dinheiro(l.entradas())));
         tabela.getColumns().add(coluna("Saídas", l -> dinheiro(l.saidas())));
@@ -40,11 +45,30 @@ public class ResumoAnoTela {
         tabela.getColumns().add(coluna("Saldo", l -> dinheiro(l.saldo())));
         tabela.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
+        Button anterior = new Button("◀");
+        Button proximo = new Button("▶");
+        anterior.setOnAction(e -> carregar(ano - 1));
+        proximo.setOnAction(e -> carregar(ano + 1));
+
+        cabecalho.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        HBox topo = new HBox(12, anterior, cabecalho, proximo);
+        topo.setAlignment(Pos.CENTER_LEFT);
+
+        VBox raiz = new VBox(12, topo, tabela);
+        raiz.setPadding(new Insets(16));
+        VBox.setVgrow(tabela, Priority.ALWAYS);
+
+        janela.setScene(new Scene(raiz, 700, 520));
+        carregar(ano);
+        janela.show();
+    }
+
+    private void carregar(int novoAno) {
         try {
-            Map<String, double[]> daArea = dao.totaisPorMes(ano, area);
+            Map<String, double[]> daArea = dao.totaisPorMes(novoAno, area);
             Map<String, double[]> doAtelie = new HashMap<>();
             if (ehPessoal()) {
-                doAtelie = dao.totaisPorMes(ano, "atelie");
+                doAtelie = dao.totaisPorMes(novoAno, "atelie");
             }
 
             DateTimeFormatter formato = DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("pt-BR"));
@@ -52,13 +76,14 @@ public class ResumoAnoTela {
             double totalSaidas = 0;
             double totalAtelie = 0;
 
+            tabela.getItems().clear();
             for (int m = 1; m <= 12; m++) {
-                String chave = YearMonth.of(ano, m).toString();
+                String chave = YearMonth.of(novoAno, m).toString();
                 double[] t = daArea.getOrDefault(chave, new double[]{0, 0});
                 double[] a = doAtelie.getOrDefault(chave, new double[]{0, 0});
                 double atelie = a[0] - a[1];
 
-                String nome = YearMonth.of(ano, m).format(formato);
+                String nome = YearMonth.of(novoAno, m).format(formato);
                 nome = nome.substring(0, 1).toUpperCase() + nome.substring(1);
 
                 tabela.getItems().add(new Linha(nome, t[0], t[1], atelie, t[0] - t[1] + atelie));
@@ -68,23 +93,14 @@ public class ResumoAnoTela {
             }
             tabela.getItems().add(new Linha("TOTAL DO ANO", totalEntradas, totalSaidas,
                     totalAtelie, totalEntradas - totalSaidas + totalAtelie));
+
+            ano = novoAno;
+            String titulo = "Resumo de " + ano + (ehPessoal() ? " - Pessoal" : " - Ateliê");
+            cabecalho.setText(titulo);
+            janela.setTitle(titulo);
         } catch (SQLException e) {
             new Alert(Alert.AlertType.WARNING, "Erro ao montar o resumo: " + e.getMessage()).showAndWait();
-            return;
         }
-
-        String titulo = "Resumo de " + ano + (ehPessoal() ? " - Pessoal" : " - Ateliê");
-        Label cabecalho = new Label(titulo);
-        cabecalho.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
-
-        VBox raiz = new VBox(12, cabecalho, tabela);
-        raiz.setPadding(new Insets(16));
-        VBox.setVgrow(tabela, Priority.ALWAYS);
-
-        Stage janela = new Stage();
-        janela.setTitle(titulo);
-        janela.setScene(new Scene(raiz, 700, 520));
-        janela.show();
     }
 
     private boolean ehPessoal() {
