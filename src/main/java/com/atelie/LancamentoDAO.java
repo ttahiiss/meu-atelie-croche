@@ -179,6 +179,23 @@ public class LancamentoDAO {
         }
     }
 
+    // Soma de entradas e saídas desde o primeiro lançamento até o mês dado (inclusive).
+    // Devolve {entradas, saidas}. "2026-03" <= "2026-12" funciona porque o mês é texto ano-mês.
+    public double[] totaisAte(String mes, String area) throws SQLException {
+        String sql = "SELECT "
+                   + "COALESCE(SUM(CASE WHEN tipo = 'entrada' THEN valor ELSE 0 END), 0), "
+                   + "COALESCE(SUM(CASE WHEN tipo = 'saida' THEN valor ELSE 0 END), 0) "
+                   + "FROM lancamento WHERE area = ? AND mes <= ?";
+        try (Connection c = Banco.conectar();
+             PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1, area);
+            p.setString(2, mes);
+            try (ResultSet r = p.executeQuery()) {
+                return new double[]{r.getDouble(1), r.getDouble(2)};
+            }
+        }
+    }
+
         public Map<String, double[]> totaisPorMes(int ano, String area) throws SQLException {
         String sql = "SELECT mes, "
                    + "SUM(CASE WHEN tipo = 'entrada' THEN valor ELSE 0 END) AS entradas, "

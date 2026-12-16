@@ -33,6 +33,13 @@ public class FinanceiroTela {
     private final Label textoSaldo = new Label();
     private final Label textoAtelie = new Label();
 
+    // acumulado: desde o primeiro lançamento até o mês da tela
+    private final Label tituloAcumulado = new Label();
+    private final Label textoAcumEntradas = new Label();
+    private final Label textoAcumSaidas = new Label();
+    private final Label textoAcumAtelie = new Label();
+    private final Label textoAcumSaldo = new Label();
+
     private final TextField campoNome = new TextField();
     private final TextField campoValor = new TextField();
     private final ComboBox<String> comboTipo = new ComboBox<>();
@@ -90,7 +97,17 @@ public class FinanceiroTela {
         textoEntradas.setStyle("-fx-font-size: 14px;");
         textoSaidas.setStyle("-fx-font-size: 14px;");
 
-        VBox esquerda = new VBox(12, navegacao, tabela, totais);
+        HBox acumulado = new HBox(24, tituloAcumulado, textoAcumEntradas, textoAcumSaidas);
+        if (area.equals("pessoal")) {
+            acumulado.getChildren().add(textoAcumAtelie);
+        }
+        acumulado.getChildren().add(textoAcumSaldo);
+        tituloAcumulado.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
+        for (Label l : new Label[]{textoAcumEntradas, textoAcumSaidas, textoAcumAtelie}) {
+            l.setStyle("-fx-font-size: 14px;");
+        }
+
+        VBox esquerda = new VBox(12, navegacao, tabela, totais, new Separator(), acumulado);
         VBox.setVgrow(tabela, Priority.ALWAYS);
 
         // formulário
@@ -171,9 +188,23 @@ public class FinanceiroTela {
             textoEntradas.setText("Entradas: " + dinheiro(entradas));
             textoSaidas.setText("Saídas: " + dinheiro(saidas));
             textoSaldo.setText("Saldo: " + dinheiro(saldo));
-            textoSaldo.setStyle(saldo < 0
-                    ? "-fx-font-size: 14px; -fx-text-fill: red; -fx-font-weight: bold;"
-                    : "-fx-font-size: 14px; -fx-text-fill: green; -fx-font-weight: bold;");
+            textoSaldo.setStyle(estiloSaldo(saldo));
+
+            // acumulado até este mês (desde o primeiro lançamento)
+            String nomeMesCurto = mesAtual.format(DateTimeFormatter.ofPattern("MMM/yyyy", BRASIL));
+            tituloAcumulado.setText("Acumulado até " + nomeMesCurto + ":");
+            double[] acum = dao.totaisAte(mesAtual.toString(), area);
+            double saldoAcum = acum[0] - acum[1];
+            if (area.equals("pessoal")) {
+                double[] acumAtelie = dao.totaisAte(mesAtual.toString(), "atelie");
+                double saldoAtelieAcum = acumAtelie[0] - acumAtelie[1];
+                textoAcumAtelie.setText("Saldo do ateliê: " + dinheiro(saldoAtelieAcum));
+                saldoAcum += saldoAtelieAcum;
+            }
+            textoAcumEntradas.setText("Entradas: " + dinheiro(acum[0]));
+            textoAcumSaidas.setText("Saídas: " + dinheiro(acum[1]));
+            textoAcumSaldo.setText("Saldo: " + dinheiro(saldoAcum));
+            textoAcumSaldo.setStyle(estiloSaldo(saldoAcum));
         } catch (SQLException e) {
             aviso("Erro ao carregar os lançamentos: " + e.getMessage());
         }
@@ -415,6 +446,13 @@ public class FinanceiroTela {
 
     private double numero(TextField campo) {
         return Double.parseDouble(campo.getText().trim().replace(",", "."));
+    }
+
+    // saldo negativo em vermelho, positivo em verde
+    private String estiloSaldo(double saldo) {
+        return saldo < 0
+                ? "-fx-font-size: 14px; -fx-text-fill: red; -fx-font-weight: bold;"
+                : "-fx-font-size: 14px; -fx-text-fill: green; -fx-font-weight: bold;";
     }
 
     private String dinheiro(double valor) {

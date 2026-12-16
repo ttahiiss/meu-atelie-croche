@@ -22,6 +22,10 @@ public class ResumoAnoTela {
 
     record Linha(String mes, double entradas, double saidas, double atelie, double saldo) {}
 
+    // linha vazia que separa dezembro do total (só para dar respiro visual)
+    private static final Linha ESPACO = new Linha("", 0, 0, 0, 0);
+    private static final String TOTAL = "TOTAL DO ANO";
+
     private final String area;
     private int ano;
     private final LancamentoDAO dao = new LancamentoDAO();
@@ -44,6 +48,22 @@ public class ResumoAnoTela {
         }
         tabela.getColumns().add(coluna("Saldo", l -> dinheiro(l.saldo())));
         tabela.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // estilo por linha: o total em negrito com fundo, o espaço sem nada
+        tabela.setRowFactory(t -> new TableRow<>() {
+            @Override
+            protected void updateItem(Linha linha, boolean vazio) {
+                super.updateItem(linha, vazio);
+                if (!vazio && linha != null && TOTAL.equals(linha.mes())) {
+                    setStyle("-fx-font-weight: bold; -fx-background-color: #e6e6e6;");
+                } else if (linha == ESPACO) {
+                    setStyle("-fx-background-color: transparent;");
+                    setMouseTransparent(true);   // não dá para selecionar o espaço
+                } else {
+                    setStyle("");
+                    setMouseTransparent(false);
+                }
+            }
+        });
 
         Button anterior = new Button("◀");
         Button proximo = new Button("▶");
@@ -91,7 +111,8 @@ public class ResumoAnoTela {
                 totalSaidas += t[1];
                 totalAtelie += atelie;
             }
-            tabela.getItems().add(new Linha("TOTAL DO ANO", totalEntradas, totalSaidas,
+            tabela.getItems().add(ESPACO);
+            tabela.getItems().add(new Linha(TOTAL, totalEntradas, totalSaidas,
                     totalAtelie, totalEntradas - totalSaidas + totalAtelie));
 
             ano = novoAno;
@@ -109,7 +130,10 @@ public class ResumoAnoTela {
 
     private TableColumn<Linha, String> coluna(String titulo, Function<Linha, String> valor) {
         TableColumn<Linha, String> col = new TableColumn<>(titulo);
-        col.setCellValueFactory(d -> new SimpleObjectProperty<>(valor.apply(d.getValue())));
+        // a linha de espaço mostra tudo vazio (em vez de "R$ 0,00")
+        col.setCellValueFactory(d -> new SimpleObjectProperty<>(
+                d.getValue() == ESPACO ? "" : valor.apply(d.getValue())));
+        col.setSortable(false);   // ordenar jogaria o total e o espaço no meio dos meses
         return col;
     }
 
