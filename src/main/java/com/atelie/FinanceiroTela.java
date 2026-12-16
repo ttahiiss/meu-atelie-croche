@@ -40,6 +40,12 @@ public class FinanceiroTela {
     private final DatePicker campoData = new DatePicker();
     private final TextField campoParcelas = new TextField("1");
 
+    // edição: o mesmo formulário serve para adicionar e para editar
+    private Lancamento emEdicao = null;   // null = adicionando um novo
+    private final Button botaoAdicionar = new Button("Adicionar");
+    private final Button botaoCancelar = new Button("Cancelar");
+    private final Label textoEditando = new Label();
+
     public FinanceiroTela(String area) {
         this.area = area;
     }
@@ -65,6 +71,16 @@ public class FinanceiroTela {
         tabela.getColumns().add(coluna("Tipo", l -> l.isEntrada() ? "Entrada" : "Saída"));
         tabela.getColumns().add(coluna("Valor", l -> dinheiro(l.getValor())));
         tabela.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // clique duplo numa linha = editar
+        tabela.setRowFactory(t -> {
+            TableRow<Lancamento> linha = new TableRow<>();
+            linha.setOnMouseClicked(e -> {
+                if (e.getClickCount() == 2 && !linha.isEmpty()) {
+                    editar(linha.getItem());
+                }
+            });
+            return linha;
+        });
 
         HBox totais = new HBox(24, textoEntradas, textoSaidas);
         if (area.equals("pessoal")) {
@@ -90,22 +106,29 @@ public class FinanceiroTela {
         renomearCategoria.setOnAction(e -> renomearCategoria());
         excluirCategoria.setOnAction(e -> excluirCategoria());
 
-        Button adicionar = new Button("Adicionar");
+        Button editar = new Button("Editar selecionado");
         Button excluir = new Button("Excluir selecionado");
-        adicionar.setOnAction(e -> adicionar());
+        botaoAdicionar.setOnAction(e -> adicionar());
+        botaoCancelar.setOnAction(e -> limparFormulario());
+        editar.setOnAction(e -> editar(tabela.getSelectionModel().getSelectedItem()));
         excluir.setOnAction(e -> excluir());
+        mostrarSoQuandoEditando(botaoCancelar);
+        mostrarSoQuandoEditando(textoEditando);
+        textoEditando.setStyle("-fx-font-weight: bold; -fx-text-fill: #b35900;");
 
         GridPane form = new GridPane();
         form.setHgap(8);
         form.setVgap(8);
-        form.addRow(0, new Label("Nome *"), campoNome);
-        form.addRow(1, new Label("Valor (R$) *"), campoValor);
-        form.addRow(2, new Label("Tipo"), comboTipo);
-        form.addRow(3, new Label("Categoria"), comboCategoria);
-        form.add(new HBox(4, novaCategoria, renomearCategoria, excluirCategoria), 1, 4);
-        form.addRow(5, new Label("Data"), campoData);
-        form.addRow(6, new Label("Parcelas"), campoParcelas);
-        form.add(new HBox(8, adicionar, excluir), 1, 7);
+        form.add(textoEditando, 0, 0, 2, 1);   // ocupa as 2 colunas
+        form.addRow(1, new Label("Nome *"), campoNome);
+        form.addRow(2, new Label("Valor (R$) *"), campoValor);
+        form.addRow(3, new Label("Tipo"), comboTipo);
+        form.addRow(4, new Label("Categoria"), comboCategoria);
+        form.add(new HBox(4, novaCategoria, renomearCategoria, excluirCategoria), 1, 5);
+        form.addRow(6, new Label("Data"), campoData);
+        form.addRow(7, new Label("Parcelas"), campoParcelas);
+        form.add(new HBox(8, botaoAdicionar, botaoCancelar), 1, 8);
+        form.add(new HBox(8, editar, excluir), 1, 9);
 
         HBox raiz = new HBox(16, esquerda, form);
         raiz.setPadding(new Insets(16));
@@ -117,6 +140,7 @@ public class FinanceiroTela {
     }
 
     private void mudarMes(int quantos) {
+        limparFormulario();   // o lançamento em edição é de outro mês: sai da edição
         mesAtual = mesAtual.plusMonths(quantos);
         atualizar();
     }
@@ -171,7 +195,9 @@ public class FinanceiroTela {
             }
             String tipo = "Entrada".equals(comboTipo.getValue()) ? "entrada" : "saida";
 
-            Lancamento l = new Lancamento(mesAtual.toString(), nome, tipo, valor, area);
+            // editando: continua no mês dele; novo: vai para o mês que está na tela
+            String mes = emEdicao != null ? emEdicao.getMes() : mesAtual.toString();
+            Lancamento l = new Lancamento(mes, nome, tipo, valor, area);
             Categoria categoria = comboCategoria.getValue();
             if (categoria != null) {
                 l.setCategoriaId(categoria.getId());
@@ -180,21 +206,95 @@ public class FinanceiroTela {
                 l.setData(campoData.getValue().toString());
             }
 
-            if (parcelas == 1) {
+            if (emEdicao != null) {
+                if (!salvarEdicao(l)) {
+                    return;   // cancelou a pergunta: continua editando
+                }
+            } else if (parcelas == 1) {
                 dao.inserir(l);
             } else {
                 dao.inserirParcelado(l, parcelas);
             }
-            campoNome.clear();
-            campoValor.clear();
-            campoParcelas.setText("1");
-            campoData.setValue(null);
+            limparFormulario();
             atualizar();
         } catch (NumberFormatException e) {
             aviso("Confira o valor e as parcelas.");
         } catch (SQLException e) {
             aviso("Erro no banco: " + e.getMessage());
         }
+    }
+
+    // ---------- edição ----------
+
+    // preenche o formulário com o lançamento e troca o "Adicionar" por "Salvar alterações"
+    private void editar(Lancamento l) {
+        if (l == null) {
+            aviso("Selecione um lançamento na tabela.");
+            return;
+        }
+        emEdicao = l;
+        campoNome.setText(l.getNome());
+        campoValor.setText(String.format(BRASIL, "%.2f", l.getValor()));
+        comboTipo.setValue(l.isEntrada() ? "Entrada" : "Saída");
+        comboCategoria.setValue(null);
+        for (Categoria c : comboCategoria.getItems()) {   // acha a categoria pelo id
+            if (c.getId().equals(l.getCategoriaId())) {
+                comboCategoria.setValue(c);
+            }
+        }
+        campoData.setValue(l.getData() == null ? null : LocalDate.parse(l.getData()));
+        campoParcelas.setText("1");
+        campoParcelas.setDisable(true);   // não dá para mudar o número de parcelas editando
+
+        textoEditando.setText("Editando: " + l.getNomeExibicao());
+        botaoAdicionar.setText("Salvar alterações");
+        campoNome.requestFocus();
+    }
+
+    // grava a edição; se for parcela, pergunta se muda só ela ou todas.
+    // Devolve false se a pessoa cancelou.
+    private boolean salvarEdicao(Lancamento l) throws SQLException {
+        l.setId(emEdicao.getId());
+        l.setParcelamentoId(emEdicao.getParcelamentoId());
+
+        if (emEdicao.getParcelamentoId() == null) {
+            dao.atualizar(l);
+            return true;
+        }
+        ButtonType soEsta = new ButtonType("Só esta parcela");
+        ButtonType todas = new ButtonType("Todas as parcelas");
+        Alert alerta = new Alert(Alert.AlertType.CONFIRMATION,
+                "\"" + emEdicao.getNome() + "\" é uma compra parcelada. Mudar o quê?\n"
+                + "(Em \"todas\", muda nome, valor, tipo e categoria; a data só desta.)",
+                soEsta, todas, ButtonType.CANCEL);
+        Optional<ButtonType> escolha = alerta.showAndWait();
+        if (escolha.isPresent() && escolha.get() == soEsta) {
+            dao.atualizar(l);
+            return true;
+        }
+        if (escolha.isPresent() && escolha.get() == todas) {
+            dao.atualizarParcelamento(l);
+            return true;
+        }
+        return false;
+    }
+
+    // volta o formulário para "adicionar novo"
+    private void limparFormulario() {
+        emEdicao = null;
+        campoNome.clear();
+        campoValor.clear();
+        campoParcelas.setText("1");
+        campoParcelas.setDisable(false);
+        campoData.setValue(null);
+        textoEditando.setText("");
+        botaoAdicionar.setText("Adicionar");
+    }
+
+    // o nó só aparece (e só ocupa espaço) enquanto tem um lançamento em edição
+    private void mostrarSoQuandoEditando(javafx.scene.Node no) {
+        no.visibleProperty().bind(textoEditando.textProperty().isNotEmpty());
+        no.managedProperty().bind(no.visibleProperty());
     }
 
     private void excluir() {
@@ -220,6 +320,9 @@ public class FinanceiroTela {
                 } else if (escolha.isPresent() && escolha.get() == todas) {
                     dao.excluirParcelamento(l.getParcelamentoId());
                 }
+            }
+            if (emEdicao != null && emEdicao.getId().equals(l.getId())) {
+                limparFormulario();   // apagou o que estava editando
             }
             atualizar();
         } catch (SQLException e) {

@@ -83,6 +83,59 @@ public class LancamentoDAO {
         }
     }
 
+    // muda um lançamento só (o mês e a parcela continuam os mesmos)
+    public void atualizar(Lancamento l) throws SQLException {
+        String sql = "UPDATE lancamento SET data = ?, nome = ?, tipo = ?, valor = ?, categoria_id = ? "
+                   + "WHERE id = ?";
+        try (Connection c = Banco.conectar();
+             PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1, l.getData());
+            p.setString(2, l.getNome());
+            p.setString(3, l.getTipo());
+            p.setDouble(4, l.getValor());
+            p.setObject(5, l.getCategoriaId());
+            p.setInt(6, l.getId());
+            p.executeUpdate();
+        }
+    }
+
+    // Muda nome, tipo, valor e categoria de TODAS as parcelas da compra (e o registro do parcelamento).
+    // A data só muda na parcela que foi editada; cada parcela continua no seu mês.
+    public void atualizarParcelamento(Lancamento l) throws SQLException {
+        try (Connection c = Banco.conectar()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement p = c.prepareStatement(
+                        "UPDATE lancamento SET nome = ?, tipo = ?, valor = ?, categoria_id = ? "
+                        + "WHERE parcelamento_id = ?")) {
+                    p.setString(1, l.getNome());
+                    p.setString(2, l.getTipo());
+                    p.setDouble(3, l.getValor());
+                    p.setObject(4, l.getCategoriaId());
+                    p.setInt(5, l.getParcelamentoId());
+                    p.executeUpdate();
+                }
+                try (PreparedStatement p = c.prepareStatement(
+                        "UPDATE lancamento SET data = ? WHERE id = ?")) {
+                    p.setString(1, l.getData());
+                    p.setInt(2, l.getId());
+                    p.executeUpdate();
+                }
+                try (PreparedStatement p = c.prepareStatement(
+                        "UPDATE parcelamento SET nome = ?, valor_parcela = ? WHERE id = ?")) {
+                    p.setString(1, l.getNome());
+                    p.setDouble(2, l.getValor());
+                    p.setInt(3, l.getParcelamentoId());
+                    p.executeUpdate();
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            }
+        }
+    }
+
     public void excluir(int id) throws SQLException {
         try (Connection c = Banco.conectar();
              PreparedStatement p = c.prepareStatement("DELETE FROM lancamento WHERE id = ?")) {
