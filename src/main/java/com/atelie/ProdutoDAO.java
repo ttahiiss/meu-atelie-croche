@@ -2,7 +2,9 @@ package com.atelie;
 
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ProdutoDAO {
 
@@ -63,6 +65,23 @@ public class ProdutoDAO {
             }
         }
         return lista;
+    }
+
+    // Para cada produto, o nome do primeiro fio adicionado (o fio_usado de menor id).
+    // Chave = id do produto, valor = nome do fio. Produto sem fio não aparece no mapa.
+    public Map<Integer, String> primeiroFioDeCada() throws SQLException {
+        String sql = "SELECT fu.produto_id, f.nome "
+                   + "FROM fio_usado fu JOIN fio f ON f.id = fu.fio_id "
+                   + "WHERE fu.id = (SELECT MIN(id) FROM fio_usado WHERE produto_id = fu.produto_id)";
+        Map<Integer, String> mapa = new HashMap<>();
+        try (Connection c = Banco.conectar();
+             Statement s = c.createStatement();
+             ResultSet r = s.executeQuery(sql)) {
+            while (r.next()) {
+                mapa.put(r.getInt("produto_id"), r.getString("nome"));
+            }
+        }
+        return mapa;
     }
 
     public void salvar(Produto produto, List<FioUsado> fios, List<Material> materiais) throws SQLException {

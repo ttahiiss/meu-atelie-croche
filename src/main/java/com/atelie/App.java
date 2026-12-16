@@ -15,7 +15,7 @@ public class App extends Application {
         abas.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         abas.getTabs().add(new Tab("Fios", new FioTela().criar()));
-        abas.getTabs().add(new Tab("Produtos", new ProdutoTela().criar()));
+        abas.getTabs().add(new Tab("Produtos", new ProdutoAba().criar()));
         FinanceiroTela atelie = new FinanceiroTela("atelie");
         FinanceiroTela pessoal = new FinanceiroTela("pessoal");
         Tab abaAtelie = new Tab("Ateliê", atelie.criar());
